@@ -229,7 +229,7 @@ export default function Home() {
           </span>
           goodleads<span className="wordmark-period">.</span>
         </a>
-        <p>Good relationships make great leads. © 2025 Goodleads</p>
+        <p>Good relationships make great leads. © 2026 Goodleads</p>
         <a href="#get-started">Start growing <span aria-hidden="true">↑</span></a>
       </footer>
     </main>
