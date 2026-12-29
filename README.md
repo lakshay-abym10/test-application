@@ -25,11 +25,11 @@ Email: demo@example.com
 Password: demo123
 ```
 
-Add or edit objects in `LEAD_USERS` to change the demo accounts. Each object contains `userId`, `email`, `password`, and `referenceId`. Development uses local demo signing keys automatically, so you can run `npm run dev` without configuring environment variables.
+Add or edit objects in `LEAD_USERS` to change the demo accounts. Each object contains `userId`, `email`, `password`, and `referenceId`. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
 
 The `/api/login` endpoint validates credentials against the array and sets a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in the array before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
 
-The public lead form submits `name`, `username`, `email`, and `transactionID` to `/api/lead-generation`. The endpoint validates the fields, then posts consent metadata and the email identifier to Digital Anumati's consent-capture endpoint and returns `201` on success. It does not save lead details or call Digital Anumati's separate transaction-verification API. For a signed-in user, it uses that user's `referenceId` and email from `LEAD_USERS`.
+The public lead form submits `name`, `username`, `email`, and `transactionID` to `/api/lead-generation`. The endpoint verifies the transaction with Digital Anumati at `DA_API_BASE_URL` plus `/api/v1/server/transaction/verify`, using the server-only `SERVER_API_KEY`. It sends the transaction ID, email reference, `referenceIdFlag: "email"`, and reference info, and returns `201` only when the service responds with `success`, `verified`, and `valid` all true. It does not save lead details. For a signed-in user, the email is taken from that user's `LEAD_USERS` entry.
 
 These credentials and development signing keys are for local demos only. Before deployment, replace the demo users and set unique `AUTH_SECRET` and `SIGNING_KEY` values in the production environment. Use HTTPS in production; the cookie is marked secure automatically.
 

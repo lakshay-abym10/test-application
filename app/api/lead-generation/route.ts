@@ -7,10 +7,15 @@ import {
 } from "@/lib/auth";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CONSENT_SUBMIT_URL =
-  "https://da-uat-cm-api.dev-demo.in/api/v1/server/transaction/verify";
+const BASE_URL =
+  process.env.DA_API_BASE_URL ?? "https://da-uat-cm-api.dev-demo.in";
+const VERIFY_TRANSACTION_PATH = "/api/v1/server/transaction/verify";
 
-  export async function POST(request: Request) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function POST(request: Request) {
   let payload: unknown;
   try {
     payload = await request.json();
@@ -21,20 +26,15 @@ const CONSENT_SUBMIT_URL =
     );
   }
 
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    Array.isArray(payload)
-  ) {
+  if (!isRecord(payload)) {
     return NextResponse.json(
       { error: "Request body must be an object." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const fields = payload as Record<string, unknown>;
-  const { name, username, email } = fields;
-  const transactionID = fields.transactionID ?? fields.transactionId;
+  const { name, username, email } = payload;
+  const transactionID = payload.transactionID ?? payload.transactionId;
 
   if (
     typeof name !== "string" ||
@@ -74,42 +74,96 @@ const CONSENT_SUBMIT_URL =
     cookieStore.get(AUTH_COOKIE_NAME)?.value,
   );
   const user = userId ? findUserById(userId) : null;
-  const consentPayload = {
+  const referenceEmail = user?.email ?? normalizedEmail;
+  const verificationPayload = {
     transactionId: normalizedTransactionID,
-    referenceId: user?.email ?? normalizedEmail,
-    referenceIdFlag: { email: user?.email ?? normalizedEmail },
-    referenceInfo: { email: user?.email ?? normalizedEmail, "name" : normalizedName },
+    referenceId: referenceEmail,
+    referenceIdFlag: "email",
+    referenceInfo: { email: referenceEmail, name: normalizedName },
   };
+  const apiKey = process.env.SERVER_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Transaction verification is not configured." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
-  let consentResponse: Response;
+  let endpoint: URL;
   try {
-    consentResponse = await fetch(CONSENT_SUBMIT_URL, {
+    endpoint = new URL(VERIFY_TRANSACTION_PATH, BASE_URL);
+    if (endpoint.protocol !== "https:") {
+      throw new Error("The transaction verification URL must use HTTPS.");
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "Transaction verification is not configured correctly." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  let verificationResponse: Response;
+  try {
+    verificationResponse = await fetch(endpoint, {
       method: "POST",
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
+        "x-api-key": apiKey,
       },
-      body: JSON.stringify(consentPayload),
+      body: JSON.stringify(verificationPayload),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
   } catch (error) {
-    console.error("Digital Anumati consent submission failed.", error);
+    console.error("Digital Anumati transaction verification failed.", error);
     return NextResponse.json(
-      { error: "Unable to reach the consent service. Please try again." },
+      { error: "Unable to reach the transaction verification service." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  if (!consentResponse.ok) {
+  if (!verificationResponse.ok) {
     return NextResponse.json(
-      { error: "The consent service rejected this submission." },
+      { error: "The transaction verification service rejected this request." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  let verification: unknown;
+  try {
+    verification = await verificationResponse.json();
+  } catch {
+    return NextResponse.json(
+      { error: "The transaction verification service returned an invalid response." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (!isRecord(verification) || verification.success !== true) {
+    return NextResponse.json(
+      { error: "The transaction verification service returned an invalid response." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (!isRecord(verification.data)) {
+    return NextResponse.json(
+      { error: "The transaction verification service returned an invalid response." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const result = verification.data;
+  if (result.verified !== true || result.valid !== true) {
+    return NextResponse.json(
+      { error: "The consent transaction is not valid or verified." },
+      { status: 422, headers: { "Cache-Control": "no-store" } },
     );
   }
 
   return NextResponse.json(
-    { success: true },
+    { success: true, data: { verified: true, valid: true } },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
 }
