@@ -34,7 +34,7 @@ export default function Home() {
     email: string;
     transactionId: string | undefined;
   } | null>(null);
-  
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
@@ -194,10 +194,10 @@ export default function Home() {
                     </span>
                   </label>
 
-                  <button da-trigger="lead_generation" 
-                  name="processingConsent"
-                  // da-trigger-mode="silent" 
-                  className="submit-button" type="submit">
+                  <button da-trigger="lead_generation"
+                    name="processingConsent"
+                    // da-trigger-mode="silent" 
+                    className="submit-button" type="submit">
                     Get the free guide <span aria-hidden="true">↗</span>
                   </button>
                 </form>
@@ -262,6 +262,10 @@ export default function Home() {
           </span>
           goodleads<span className="wordmark-period">.</span>
         </a>
+        <div
+          id="privacy-center-root"
+          data-token-url="/api/da-privacy-token"
+        ></div>
         <p>Good relationships make great leads. © 2026 Goodleads</p>
         <a href="#get-started">Start growing <span aria-hidden="true">↑</span></a>
       </footer>
