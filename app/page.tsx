@@ -166,6 +166,20 @@ export default function Home() {
                     type="email"
                   />
 
+                  <label className="lead-consent">
+                    <input
+                      da-trigger="lead_generation"
+                      name="consent"
+                      required
+                      type="checkbox"
+                      value="yes"
+                    />
+                    <span>
+                      I consent to my data being processed for this lead
+                      generation request.
+                    </span>
+                  </label>
+
                   <button className="submit-button" type="submit">
                     Get the free guide <span aria-hidden="true">↗</span>
                   </button>
