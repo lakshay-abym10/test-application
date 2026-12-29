@@ -7,8 +7,7 @@ import {
 } from "@/lib/auth";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const BASE_URL =
-  process.env.DA_API_BASE_URL ?? "https://da-uat-cm-api.dev-demo.in";
+const BASE_URL = "https://da-uat-cm-api.dev-demo.in";
 const VERIFY_TRANSACTION_PATH = "/api/v1/server/transaction/verify";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
