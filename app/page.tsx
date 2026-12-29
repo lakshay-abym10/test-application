@@ -301,10 +301,6 @@ export default function Home() {
           </span>
           goodleads<span className="wordmark-period">.</span>
         </a>
-        <div
-          id="privacy-center-root"
-          data-token-url="/api/da-privacy-token"
-        ></div>
         <p>Good relationships make great leads. © 2026 Goodleads</p>
         <a href="#get-started">Start growing <span aria-hidden="true">↑</span></a>
       </footer>
