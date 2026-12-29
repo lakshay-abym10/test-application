@@ -1,8 +1,6 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { logoutAction } from "@/app/actions";
 import {
   AUTH_COOKIE_NAME,
   findUserById,

@@ -93,6 +93,15 @@ input {
   font-weight: 600;
 }
 
+.navigation form {
+  margin: 0;
+}
+
+.navigation .logout-button {
+  padding: 8px 12px;
+  font: inherit;
+}
+
 .navigation > a:first-child,
 .site-footer > p {
   color: var(--muted);
@@ -871,11 +880,18 @@ input {
   }
 
   .site-header {
-    height: 72px;
+    height: auto;
+    min-height: 72px;
+    flex-wrap: wrap;
+    row-gap: 10px;
+    padding-block: 12px;
   }
 
   .navigation {
-    gap: 15px;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
   }
 
   .navigation > a:first-child {
@@ -887,7 +903,7 @@ input {
   }
 
   .nav-cta {
-    padding: 10px 13px;
+    padding: 8px 10px;
     font-size: 11px;
   }
 

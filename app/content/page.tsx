@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { logoutAction } from "@/app/actions";
 import {
   AUTH_COOKIE_NAME,
   findUserById,
@@ -57,20 +56,6 @@ async function ProtectedContent() {
 
   return (
     <main className="content-page">
-      <header className="site-header">
-        <Link className="wordmark" href="/" aria-label="Good Leads home">
-          <span aria-hidden="true" className="wordmark-icon">
-            g
-          </span>
-          goodleads<span className="wordmark-period">.</span>
-        </Link>
-        <form action={logoutAction}>
-          <button className="logout-button" type="submit">
-            Sign out
-          </button>
-        </form>
-      </header>
-
       <article className="guide">
         <div className="guide-label">
           <span aria-hidden="true" className="status-dot" />

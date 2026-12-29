@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 const steps = [
@@ -85,22 +84,6 @@ export default function Home() {
 
   return (
     <main>
-      <header className="site-header">
-        <a className="wordmark" href="#" aria-label="Good Leads home">
-          <span className="wordmark-icon" aria-hidden="true">
-            g
-          </span>
-          goodleads<span className="wordmark-period">.</span>
-        </a>
-        <nav className="navigation" aria-label="Main navigation">
-          <a href="#playbook">The playbook</a>
-          <Link href="/login">Member login</Link>
-          <a className="nav-cta" href="#get-started">
-            Get your lead plan <span aria-hidden="true">↗</span>
-          </a>
-        </nav>
-      </header>
-
       <section className="hero">
         <div className="hero-copy">
           <div className="eyebrow">

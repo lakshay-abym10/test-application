@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Navbar } from "./components/navbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +19,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           application-id="058404e3-63d8-435e-b220-bdd6a08b0b14"
         ></script>
       </head>
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={<header className="site-header" aria-hidden="true" />}>
+          <Navbar />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }
