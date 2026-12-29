@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import {
+  AUTH_COOKIE_NAME,
+  findUserById,
+  getUserIdFromSessionToken,
+} from "@/lib/auth";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CONSENT_SUBMIT_URL =
+  "https://apis.digitalanumati.com/api/v1/sdk/web-widget/consent-capture/submit";
 
 export async function POST(request: Request) {
   let payload: unknown;
@@ -61,6 +69,45 @@ export async function POST(request: Request) {
     );
   }
 
+  const cookieStore = await cookies();
+  const userId = getUserIdFromSessionToken(
+    cookieStore.get(AUTH_COOKIE_NAME)?.value,
+  );
+  const user = userId ? findUserById(userId) : null;
+  const consentPayload = {
+    transactionId: normalizedTransactionID,
+    bannerType: "data_collection",
+    triggerKey: "lead_generation",
+    ...(user ? { referenceId: user.userId } : {}),
+    identifiers: { email: user?.email ?? normalizedEmail },
+  };
+
+  let consentResponse: Response;
+  try {
+    consentResponse = await fetch(CONSENT_SUBMIT_URL, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(consentPayload),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    console.error("Digital Anumati consent submission failed.", error);
+    return NextResponse.json(
+      { error: "Unable to reach the consent service. Please try again." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (!consentResponse.ok) {
+    return NextResponse.json(
+      { error: "The consent service rejected this submission." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   return NextResponse.json(
     { success: true },

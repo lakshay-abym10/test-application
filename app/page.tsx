@@ -240,10 +240,7 @@ export default function Home() {
                     <span aria-hidden="true">↗</span>
                   </button>
                 </form>
-                <p className="privacy-note">
-                  <span aria-hidden="true">◈</span> Demo only — the form
-                  validates your submission but does not save your details.
-                </p>
+                
               </>
             )}
           </div>
