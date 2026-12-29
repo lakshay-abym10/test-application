@@ -606,6 +606,224 @@ input {
   margin-left: 5px;
 }
 
+.auth-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 32px 20px;
+}
+
+.auth-card {
+  width: min(100%, 440px);
+  padding: 38px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffefa;
+  box-shadow: 0 16px 50px #272c1c0c, 0 2px 8px #272c1c08;
+}
+
+.auth-card > .section-kicker {
+  margin: 39px 0 12px;
+}
+
+.auth-card h1,
+.guide h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -1.5px;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 40px;
+}
+
+.auth-description {
+  margin: 11px 0 24px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form label {
+  margin: 0 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.auth-form input {
+  height: 45px;
+  margin-bottom: 17px;
+  padding: 0 12px;
+  border: 1px solid #e6e6dd;
+  border-radius: 6px;
+  outline: none;
+  background: #fffefa;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.auth-form input:focus {
+  border-color: #73916a;
+  box-shadow: 0 0 0 3px #73916a1a;
+}
+
+.auth-form .submit-button {
+  width: 100%;
+  margin-top: 3px;
+}
+
+.auth-form .submit-button:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+.auth-message {
+  margin: 0 0 15px;
+  color: #9b3d32;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.auth-back-link {
+  display: inline-block;
+  margin-top: 23px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.content-page {
+  min-height: 100vh;
+}
+
+.logout-button {
+  padding: 10px 16px;
+  border: 1px solid #dadbd1;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.logout-button:hover {
+  border-color: #aab89d;
+  background: #f1f2e9;
+}
+
+.guide {
+  width: min(820px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 76px 0 86px;
+}
+
+.guide-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.15px;
+}
+
+.guide h1 {
+  margin: 25px 0 19px;
+  font-size: clamp(43px, 7vw, 67px);
+  line-height: 1.04;
+}
+
+.guide h1 span {
+  color: var(--green);
+  font-style: italic;
+}
+
+.guide-intro {
+  max-width: 690px;
+  margin: 0;
+  color: #676b62;
+  font-size: 15px;
+  line-height: 1.85;
+}
+
+.guide-callout {
+  margin: 34px 0 43px;
+  padding: 23px 26px;
+  border: 1px solid #e2e3d8;
+  border-radius: 9px;
+  background: #f1f1e9;
+}
+
+.guide-callout .section-kicker {
+  margin: 0 0 9px;
+}
+
+.guide-callout > p:last-child {
+  margin: 0;
+  color: #55594f;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.guide-steps {
+  border-top: 1px solid var(--line);
+}
+
+.guide-step {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 10px;
+  padding: 25px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.guide-step .step-number {
+  padding-top: 5px;
+  color: #829454;
+}
+
+.guide-step h2 {
+  margin: 0 0 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.guide-step p {
+  max-width: 675px;
+  margin: 0;
+  color: #6f7269;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.guide-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 29px;
+}
+
+.guide-footer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.guide-footer a {
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 @media (max-width: 850px) {
   .hero {
     grid-template-columns: 1fr 0.9fr;
@@ -636,6 +854,10 @@ input {
   }
 
   .navigation > a:first-child {
+    display: none;
+  }
+
+  .navigation > a[href="/login"] {
     display: none;
   }
 
@@ -731,6 +953,25 @@ input {
   .site-footer > p {
     order: 1;
     width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-card {
+    padding: 29px 23px;
+  }
+
+  .guide {
+    padding-top: 55px;
+  }
+
+  .guide-step {
+    grid-template-columns: 39px 1fr;
+  }
+
+  .guide-footer {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 

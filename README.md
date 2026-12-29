@@ -16,6 +16,20 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Login-protected lead generation guide
+
+The lead generation guide is available at `/content`. Configure its login before starting the app:
+
+1. Copy `.env.example` to `.env.local`.
+2. Set `LEAD_LOGIN_EMAIL` and `LEAD_LOGIN_PASSWORD` to your chosen credentials.
+3. Set `AUTH_SECRET` to a unique random secret. Generate one with:
+
+   ```bash
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
+Visit `/login` to sign in. The session is stored in a signed, HTTP-only cookie. Use HTTPS in production; the cookie is marked secure automatically in production.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

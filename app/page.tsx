@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 const steps = [
@@ -55,6 +56,7 @@ export default function Home() {
         </a>
         <nav className="navigation" aria-label="Main navigation">
           <a href="#playbook">The playbook</a>
+          <Link href="/login">Member login</Link>
           <a className="nav-cta" href="#get-started">
             Get your lead plan <span aria-hidden="true">↗</span>
           </a>
