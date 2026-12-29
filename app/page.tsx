@@ -170,7 +170,7 @@ export default function Home() {
                     <input
                       da-trigger="lead_generation"
                       name="consent"
-                      // da-trigger-mode="silent"
+                      da-trigger-mode="silent"
                       required
                       type="checkbox"
                     />
