@@ -173,7 +173,6 @@ export default function Home() {
                       da-trigger-mode="silent"
                       required
                       type="checkbox"
-                      value="yes"
                     />
                     <span>
                       I consent to my data being processed for this lead
