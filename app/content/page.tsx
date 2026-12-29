@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions";
 import {
   AUTH_COOKIE_NAME,
-  getAuthConfig,
-  isValidSessionToken,
+  findUserById,
+  getUserIdFromSessionToken,
 } from "@/lib/auth";
 
 const principles = [
@@ -47,15 +47,11 @@ export default function ContentPage() {
 }
 
 async function ProtectedContent() {
-  const config = getAuthConfig();
   const cookieStore = await cookies();
-  if (
-    !config ||
-    !isValidSessionToken(
-      cookieStore.get(AUTH_COOKIE_NAME)?.value,
-      config.secret,
-    )
-  ) {
+  const userId = getUserIdFromSessionToken(
+    cookieStore.get(AUTH_COOKIE_NAME)?.value,
+  );
+  if (!userId || !findUserById(userId)) {
     redirect("/login");
   }
 

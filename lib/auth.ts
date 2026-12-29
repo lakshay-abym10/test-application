@@ -1,24 +1,37 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export const AUTH_COOKIE_NAME = "goodleads-session";
+export const AUTH_COOKIE_NAME = "lead_gen_auth";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
-export type AuthConfig = {
+export type LeadUser = {
+  userId: string;
   email: string;
   password: string;
-  secret: string;
+  referenceId: string;
 };
 
-export function getAuthConfig(): AuthConfig | null {
-  const email = process.env.LEAD_LOGIN_EMAIL;
-  const password = process.env.LEAD_LOGIN_PASSWORD;
-  const secret = process.env.AUTH_SECRET;
+export const LEAD_USERS: readonly LeadUser[] = [
+  {
+    userId: "demo-user-1",
+    email: "demo@example.com",
+    password: "demo123",
+    referenceId: "demo-reference-1",
+  },
+];
 
-  if (!email?.trim() || !password?.trim() || !secret?.trim()) {
-    return null;
+export function getUsers(): readonly LeadUser[] {
+  return LEAD_USERS;
+}
+
+export function getAuthSecret(): string | null {
+  const secret = process.env.AUTH_SECRET;
+  if (secret?.trim()) {
+    return secret;
   }
 
-  return { email: email.trim(), password, secret };
+  return process.env.NODE_ENV === "production"
+    ? null
+    : "local-demo-auth-secret";
 }
 
 function safeCompare(left: string, right: string): boolean {
@@ -30,59 +43,85 @@ function safeCompare(left: string, right: string): boolean {
 export function verifyCredentials(
   email: string,
   password: string,
-  config: AuthConfig,
-): boolean {
-  const emailMatches = safeCompare(
-    email.trim().toLowerCase(),
-    config.email.toLowerCase(),
-  );
-  const passwordMatches = safeCompare(password, config.password);
+  users: readonly LeadUser[],
+): LeadUser | null {
+  let match: LeadUser | null = null;
+  const normalizedEmail = email.trim().toLowerCase();
 
-  return emailMatches && passwordMatches;
+  for (const user of users) {
+    const emailMatches = safeCompare(normalizedEmail, user.email);
+    const passwordMatches = safeCompare(password, user.password);
+    if (emailMatches && passwordMatches) {
+      match = user;
+    }
+  }
+
+  return match;
 }
 
-export function createSessionToken(secret: string): string {
-  const expiresAt = String(
-    Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS,
-  );
+export function findUserById(userId: string): LeadUser | null {
+  return getUsers().find((user) => user.userId === userId) ?? null;
+}
+
+export function createSessionToken(userId: string, secret: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      userId,
+      expiresAt: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS,
+    }),
+  ).toString("base64url");
   const signature = createHmac("sha256", secret)
-    .update(expiresAt)
+    .update(payload)
     .digest("base64url");
 
-  return `${expiresAt}.${signature}`;
+  return `${payload}.${signature}`;
 }
 
-export function isValidSessionToken(
+export function getUserIdFromSessionToken(
   token: string | undefined,
-  secret: string,
-): boolean {
-  if (!token) {
-    return false;
+): string | null {
+  const secret = getAuthSecret();
+  if (!secret || !token) {
+    return null;
   }
 
-  const [expiresAtValue, signature, ...extraParts] = token.split(".");
-  if (
-    !expiresAtValue ||
-    !signature ||
-    extraParts.length > 0 ||
-    !/^\d+$/.test(expiresAtValue)
-  ) {
-    return false;
-  }
-
-  const expiresAt = Number(expiresAtValue);
-  const now = Math.floor(Date.now() / 1000);
-  if (
-    !Number.isSafeInteger(expiresAt) ||
-    expiresAt <= now ||
-    expiresAt > now + SESSION_MAX_AGE_SECONDS
-  ) {
-    return false;
+  const [payload, signature, ...extraParts] = token.split(".");
+  if (!payload || !signature || extraParts.length > 0) {
+    return null;
   }
 
   const expectedSignature = createHmac("sha256", secret)
-    .update(expiresAtValue)
+    .update(payload)
     .digest("base64url");
+  if (!safeCompare(signature, expectedSignature)) {
+    return null;
+  }
 
-  return safeCompare(signature, expectedSignature);
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    );
+  } catch {
+    return null;
+  }
+
+  if (typeof decoded !== "object" || decoded === null) {
+    return null;
+  }
+
+  const session = decoded as Record<string, unknown>;
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    typeof session.userId !== "string" ||
+    !session.userId ||
+    typeof session.expiresAt !== "number" ||
+    !Number.isSafeInteger(session.expiresAt) ||
+    session.expiresAt <= now ||
+    session.expiresAt > now + SESSION_MAX_AGE_SECONDS
+  ) {
+    return null;
+  }
+
+  return session.userId;
 }

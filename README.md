@@ -18,17 +18,18 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Login-protected lead generation guide
 
-The lead generation guide is available at `/content`. Configure its login before starting the app:
+The lead generation guide is available at `/content`. Login users are stored in the `LEAD_USERS` array in `lib/auth.ts`; no database or JSON environment variable is needed. The demo account is:
 
-1. Copy `.env.example` to `.env.local`.
-2. Set `LEAD_LOGIN_EMAIL` and `LEAD_LOGIN_PASSWORD` to your chosen credentials.
-3. Set `AUTH_SECRET` to a unique random secret. Generate one with:
+```text
+Email: demo@example.com
+Password: demo123
+```
 
-   ```bash
-   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-   ```
+Add or edit objects in `LEAD_USERS` to change the demo accounts. Each object contains `userId`, `email`, `password`, and `referenceId`. Development uses local demo signing keys automatically, so you can run `npm run dev` without configuring environment variables.
 
-Visit `/login` to sign in. The session is stored in a signed, HTTP-only cookie. Use HTTPS in production; the cookie is marked secure automatically in production.
+The `/api/login` endpoint validates credentials against the array and sets a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in the array before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
+
+These credentials and development signing keys are for local demos only. Before deployment, replace the demo users and set unique `AUTH_SECRET` and `SIGNING_KEY` values in the production environment. Use HTTPS in production; the cookie is marked secure automatically.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

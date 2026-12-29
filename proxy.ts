@@ -1,15 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   AUTH_COOKIE_NAME,
-  getAuthConfig,
-  isValidSessionToken,
+  findUserById,
+  getUserIdFromSessionToken,
 } from "@/lib/auth";
 
 export function proxy(request: NextRequest) {
-  const config = getAuthConfig();
   const session = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  const userId = getUserIdFromSessionToken(session);
 
-  if (!config || !isValidSessionToken(session, config.secret)) {
+  if (!userId || !findUserById(userId)) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 

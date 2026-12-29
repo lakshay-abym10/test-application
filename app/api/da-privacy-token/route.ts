@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import crypto from "crypto";
+import {
+  AUTH_COOKIE_NAME,
+  findUserById,
+  getUserIdFromSessionToken,
+} from "@/lib/auth";
 
 // --- Digital Anumati Privacy Center config ---
 const APPLICATION_ID = "058404e3-63d8-435e-b220-bdd6a08b0b14";
-const SIGNING_SECRET = process.env.SIGNING_KEY!;
 
 function base64url(input: Buffer | string): string {
   return Buffer.from(input)
@@ -13,7 +18,10 @@ function base64url(input: Buffer | string): string {
     .replace(/=+$/, "");
 }
 
-function createPrivacyToken(referenceId: string): string {
+function createPrivacyToken(
+  referenceId: string,
+  signingSecret: string,
+): string {
   const body = base64url(
     JSON.stringify({
       ref: referenceId,
@@ -22,20 +30,45 @@ function createPrivacyToken(referenceId: string): string {
     }),
   );
   const signature = base64url(
-    crypto.createHmac("sha256", SIGNING_SECRET).update(body).digest(),
+    crypto.createHmac("sha256", signingSecret).update(body).digest(),
   );
   return `${body}.${signature}`;
 }
 
-// EDIT THIS: return the logged-in user's referenceId from your own session/auth.
 async function getReferenceId(): Promise<string | null> {
-  return null;
+  const cookieStore = await cookies();
+  const userId = getUserIdFromSessionToken(
+    cookieStore.get(AUTH_COOKIE_NAME)?.value,
+  );
+  if (!userId) {
+    return null;
+  }
+
+  return findUserById(userId)?.referenceId ?? null;
 }
 
 export async function GET() {
   const referenceId = await getReferenceId();
   if (!referenceId) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Not authenticated" },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
   }
-  return NextResponse.json({ token: createPrivacyToken(referenceId) });
+
+  const signingSecret =
+    process.env.SIGNING_KEY ??
+    (process.env.NODE_ENV === "production"
+      ? undefined
+      : "local-demo-signing-secret");
+  if (!signingSecret) {
+    return NextResponse.json(
+      { error: "Privacy token signing is not configured." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  return NextResponse.json({
+    token: createPrivacyToken(referenceId, signingSecret),
+  }, { headers: { "Cache-Control": "no-store" } });
 }

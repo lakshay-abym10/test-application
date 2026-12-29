@@ -1,18 +1,47 @@
 "use client";
 
-import { useActionState } from "react";
-import { loginAction, type LoginState } from "@/app/actions";
-
-const initialState: LoginState = { error: null };
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 
 export function LoginForm() {
-  const [state, formAction, pending] = useActionState(
-    loginAction,
-    initialState,
-  );
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+
+    const formData = new FormData(event.currentTarget);
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        setError(result?.error ?? "Unable to sign in.");
+        return;
+      }
+
+      router.push("/content");
+    } catch {
+      setError("Unable to reach the login service. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
-    <form action={formAction} className="auth-form">
+    <form className="auth-form" onSubmit={handleSubmit}>
       <label htmlFor="email">Email address</label>
       <input
         autoComplete="username"
@@ -33,9 +62,9 @@ export function LoginForm() {
         type="password"
       />
 
-      {state.error && (
+      {error && (
         <p aria-live="polite" className="auth-message" role="alert">
-          {state.error}
+          {error}
         </p>
       )}
 
