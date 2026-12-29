@@ -170,13 +170,21 @@ export default function Home() {
                     <input
                       da-trigger="lead_generation"
                       name="consent"
+                      da-trigger-mode="silent"
                       required
                       type="checkbox"
                       value="yes"
                     />
                     <span>
                       I consent to my data being processed for this lead
-                      generation request.
+                      generation request.{" "}
+                      <a
+                        className="consent-details"
+                        da-trigger="lead_generation"
+                        href="#"
+                      >
+                        View Details
+                      </a>
                     </span>
                   </label>
 

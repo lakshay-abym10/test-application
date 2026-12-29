@@ -360,6 +360,11 @@ input {
   accent-color: var(--green);
 }
 
+.lead-consent .consent-details {
+  color: var(--green);
+  text-decoration: underline;
+}
+
 .submit-button,
 .closing-banner > a {
   display: flex;
