@@ -77,7 +77,6 @@ const CONSENT_SUBMIT_URL =
   const consentPayload = {
     transactionId: normalizedTransactionID,
     referenceId: user?.email ?? normalizedEmail,
-    triggerKey: "lead_generation",
     referenceIdFlag: { email: user?.email ?? normalizedEmail },
     referenceInfo: { email: user?.email ?? normalizedEmail, "name" : normalizedName },
   };
