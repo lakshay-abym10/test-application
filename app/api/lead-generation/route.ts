@@ -8,7 +8,7 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CONSENT_SUBMIT_URL =
-  "https://apis.digitalanumati.com/api/v1/server/transaction/verify";
+  "https://da-uat-cm-api.dev-demo.in/api/v1/server/transaction/verify";
 
   export async function POST(request: Request) {
   let payload: unknown;
