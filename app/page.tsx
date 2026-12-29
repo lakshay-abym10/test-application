@@ -32,24 +32,55 @@ export default function Home() {
     name: string;
     username: string;
     email: string;
-    transactionId: string | undefined;
   } | null>(null);
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const transactionId = (
-      document.querySelector(
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const transactionID =
+      form.querySelector<HTMLInputElement>(
         'input[name="da-transaction-id"]',
-      ) as HTMLInputElement | null
-    )?.value;
+      )?.value;
 
-    setSubmitted({
-      name: String(formData.get("name")),
-      username: String(formData.get("username")),
-      email: String(formData.get("email")),
-      transactionId,
-    });
+    if (!transactionID?.trim()) {
+      setSubmitError(
+        "The consent transaction ID is missing. Please try again after accepting the consent notice.",
+      );
+      return;
+    }
+
+    setSubmitError("");
+    setSubmitting(true);
+    const lead = {
+      name: String(formData.get("name") ?? ""),
+      username: String(formData.get("username") ?? ""),
+      email: String(formData.get("email") ?? ""),
+    };
+
+    try {
+      const response = await fetch("/api/lead-generation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...lead, transactionID }),
+      });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        setSubmitError(result?.error ?? "Unable to submit the lead form.");
+        return;
+      }
+
+      setSubmitted(lead);
+    } catch {
+      setSubmitError("Unable to reach the lead form service. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -194,16 +225,24 @@ export default function Home() {
                     </span>
                   </label>
 
-                  <button da-trigger="lead_generation"
-                    name="processingConsent"
-                    // da-trigger-mode="silent" 
-                    className="submit-button" type="submit">
-                    Get the free guide <span aria-hidden="true">↗</span>
+                  {submitError && (
+                    <p className="auth-message" role="alert">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <button
+                    className="submit-button"
+                    disabled={submitting}
+                    type="submit"
+                  >
+                    {submitting ? "Submitting..." : "Get the free guide"}{" "}
+                    <span aria-hidden="true">↗</span>
                   </button>
                 </form>
                 <p className="privacy-note">
-                  <span aria-hidden="true">◈</span> Demo only — your details
-                  aren’t sent to a server.
+                  <span aria-hidden="true">◈</span> Demo only — the form
+                  validates your submission but does not save your details.
                 </p>
               </>
             )}
