@@ -176,7 +176,7 @@ export default function Home() {
                   <label className="lead-consent">
                     <input
                       da-trigger="lead_generation"
-                      name="consent"
+                      name="processingConsent"
                       da-trigger-mode="silent"
                       required
                       type="checkbox"
@@ -195,7 +195,7 @@ export default function Home() {
                   </label>
 
                   <button da-trigger="lead_generation" 
-                  // name="consent"
+                  name="processingConsent"
                   // da-trigger-mode="silent" 
                   className="submit-button" type="submit">
                     Get the free guide <span aria-hidden="true">↗</span>
