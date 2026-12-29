@@ -76,10 +76,10 @@ const CONSENT_SUBMIT_URL =
   const user = userId ? findUserById(userId) : null;
   const consentPayload = {
     transactionId: normalizedTransactionID,
-    bannerType: "data_collection",
+    referenceId: user?.email ?? normalizedEmail,
     triggerKey: "lead_generation",
-    ...(user ? { referenceId: user.userId } : {}),
-    identifiers: { email: user?.email ?? normalizedEmail },
+    referenceIdFlag: { email: user?.email ?? normalizedEmail },
+    referenceInfo: { email: user?.email ?? normalizedEmail, "name" : normalizedName },
   };
 
   let consentResponse: Response;
