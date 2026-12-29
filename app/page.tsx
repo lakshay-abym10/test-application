@@ -32,16 +32,23 @@ export default function Home() {
     name: string;
     username: string;
     email: string;
+    transactionId: string | undefined;
   } | null>(null);
-
+  
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const transactionId = (
+      document.querySelector(
+        'input[name="da-transaction-id"]',
+      ) as HTMLInputElement | null
+    )?.value;
 
     setSubmitted({
       name: String(formData.get("name")),
       username: String(formData.get("username")),
       email: String(formData.get("email")),
+      transactionId,
     });
   }
 
