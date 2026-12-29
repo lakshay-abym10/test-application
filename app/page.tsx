@@ -194,8 +194,10 @@ export default function Home() {
                     </span>
                   </label>
 
-                  <button da-trigger="lead_generation" name="consent"
-                      da-trigger-mode="silent" className="submit-button" type="submit">
+                  <button da-trigger="lead_generation" 
+                  // name="consent"
+                  // da-trigger-mode="silent" 
+                  className="submit-button" type="submit">
                     Get the free guide <span aria-hidden="true">↗</span>
                   </button>
                 </form>
