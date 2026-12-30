@@ -382,6 +382,7 @@ async function processEvent(
 
 export async function POST(request: Request) {
   const requestId = randomUUID();
+  console.info("[DA] Webhook request started.", { requestId });
   const eventHeader = request.headers.get("x-da-event");
   const loggedEventType = eventTypeForLog(eventHeader);
   console.info("[DA] Webhook request received.", {
