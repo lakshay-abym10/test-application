@@ -1,7 +1,9 @@
 import {
   createHash,
   createHmac,
+  randomBytes,
   randomUUID,
+  scryptSync,
   timingSafeEqual,
 } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -19,6 +21,7 @@ export type LeadUser = {
 };
 
 const USERS_FILE_PATH = join(process.cwd(), "data", "users.json");
+const SCRYPT_HASH_PATTERN = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/i;
 
 export function getUsers(): readonly LeadUser[] {
   const users: unknown = JSON.parse(readFileSync(USERS_FILE_PATH, "utf8"));
@@ -67,6 +70,40 @@ export function upsertLeadUser(email: string, referenceId: string): LeadUser {
   return user;
 }
 
+export function createUserAccount(
+  email: string,
+  password: string,
+): LeadUser | null {
+  const normalizedEmail = email.trim().toLowerCase();
+  const users = [...getUsers()];
+  const existingIndex = users.findIndex(
+    (user) => user.email.toLowerCase() === normalizedEmail,
+  );
+  const existingUser =
+    existingIndex >= 0 ? users[existingIndex] : undefined;
+  if (existingUser && existingUser.password !== null) {
+    return null;
+  }
+
+  const user: LeadUser = existingUser
+    ? { ...existingUser, password: hashPassword(password) }
+    : {
+        userId: `user-${randomUUID()}`,
+        email: normalizedEmail,
+        password: hashPassword(password),
+        referenceId: null,
+      };
+
+  if (existingIndex >= 0) {
+    users[existingIndex] = user;
+  } else {
+    users.push(user);
+  }
+  writeJsonFileAtomic(USERS_FILE_PATH, users);
+
+  return user;
+}
+
 export function deleteLeadUsersByReferenceId(referenceId: string): number {
   const normalizedReferenceId = referenceId.trim().toLowerCase();
   const users = [...getUsers()];
@@ -100,6 +137,28 @@ function safeCompare(left: string, right: string): boolean {
   return timingSafeEqual(leftHash, rightHash);
 }
 
+function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 64);
+  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+
+function verifyPassword(password: string, storedPassword: string): boolean {
+  if (storedPassword.startsWith("scrypt$")) {
+    const match = SCRYPT_HASH_PATTERN.exec(storedPassword);
+    if (!match) {
+      return false;
+    }
+
+    const salt = Buffer.from(match[1], "hex");
+    const expectedHash = Buffer.from(match[2], "hex");
+    const actualHash = scryptSync(password, salt, expectedHash.length);
+    return timingSafeEqual(actualHash, expectedHash);
+  }
+
+  return safeCompare(password, storedPassword);
+}
+
 export function verifyCredentials(
   email: string,
   password: string,
@@ -108,10 +167,14 @@ export function verifyCredentials(
   let match: LeadUser | null = null;
   const normalizedEmail = email.trim().toLowerCase();
 
+  if (password.length > 128) {
+    return null;
+  }
+
   for (const user of users) {
     const emailMatches = safeCompare(normalizedEmail, user.email);
     const passwordMatches =
-      user.password !== null && safeCompare(password, user.password);
+      user.password !== null && verifyPassword(password, user.password);
     if (emailMatches && passwordMatches) {
       match = user;
     }
@@ -136,6 +199,16 @@ export function createSessionToken(userId: string, secret: string): string {
     .digest("base64url");
 
   return `${payload}.${signature}`;
+}
+
+export function getAuthCookieOptions() {
+  return {
+    httpOnly: true,
+    maxAge: SESSION_MAX_AGE_SECONDS,
+    path: "/",
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+  };
 }
 
 export function getUserIdFromSessionToken(

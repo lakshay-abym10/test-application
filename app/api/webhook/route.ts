@@ -171,12 +171,14 @@ async function sendPostback(
     } catch {
       // Keep the HTTP status as the error when the service body is not JSON.
     }
+    console.error(`[DA] ${message}`, await response.text());
     throw new Error(message);
   }
 
   let result: unknown;
   try {
     result = await response.json();
+    console.info("[DA] Postback service response:");
   } catch {
     throw new Error("Postback service returned an invalid JSON response.");
   }
@@ -197,6 +199,7 @@ async function sendPostback(
   ) {
     throw new Error("Postback service returned an invalid success response.");
   }
+  console.info("[DA] Postback service success response");
 }
 
 async function processEvent(
@@ -296,6 +299,11 @@ async function processEvent(
           dataTypes,
           remark: `Deleted local data types: ${dataTypes.join(", ") || "none"}.`,
         };
+        console.info(
+          `[DA] Deleted ${deletedUsers} user record(s) and ${
+            deletedConsent ? "consent state" : "no consent state"
+          }.`,
+        );
         break;
       }
     }

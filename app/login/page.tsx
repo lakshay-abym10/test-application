@@ -12,6 +12,9 @@ export default function LoginPage() {
           leads.
         </p>
         <LoginForm />
+        <p className="auth-switch">
+          Don&apos;t have an account? <Link href="/signup">Sign up</Link>
+        </p>
         <Link className="auth-back-link" href="/">
           ← Back to Goodleads
         </Link>

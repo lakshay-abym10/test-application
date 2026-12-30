@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   AUTH_COOKIE_NAME,
   createSessionToken,
+  getAuthCookieOptions,
   getAuthSecret,
   getUsers,
-  SESSION_MAX_AGE_SECONDS,
   verifyCredentials,
 } from "@/lib/auth";
 
@@ -70,13 +70,7 @@ export async function POST(request: NextRequest) {
   response.cookies.set(
     AUTH_COOKIE_NAME,
     createSessionToken(user.userId, secret),
-    {
-      httpOnly: true,
-      maxAge: SESSION_MAX_AGE_SECONDS,
-      path: "/",
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    },
+    getAuthCookieOptions(),
   );
 
   return response;

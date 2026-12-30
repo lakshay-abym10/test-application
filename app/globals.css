@@ -724,6 +724,20 @@ input {
   line-height: 1.6;
 }
 
+.auth-switch {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.auth-switch a {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .auth-back-link {
   display: inline-block;
   margin-top: 23px;
