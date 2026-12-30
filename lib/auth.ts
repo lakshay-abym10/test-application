@@ -4,13 +4,9 @@ import {
   randomUUID,
   timingSafeEqual,
 } from "node:crypto";
-import {
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeJsonFileAtomic } from "@/lib/json-store";
 
 export const AUTH_COOKIE_NAME = "lead_gen_auth";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
@@ -66,19 +62,25 @@ export function upsertLeadUser(email: string, referenceId: string): LeadUser {
     users.push(user);
   }
 
-  const temporaryPath = `${USERS_FILE_PATH}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporaryPath, `${JSON.stringify(users, null, 2)}\n`, {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-    renameSync(temporaryPath, USERS_FILE_PATH);
-  } catch (error) {
-    rmSync(temporaryPath, { force: true });
-    throw error;
-  }
+  writeJsonFileAtomic(USERS_FILE_PATH, users);
 
   return user;
+}
+
+export function deleteLeadUsersByReferenceId(referenceId: string): number {
+  const normalizedReferenceId = referenceId.trim().toLowerCase();
+  const users = [...getUsers()];
+  const remainingUsers = users.filter(
+    (user) =>
+      user.referenceId?.toLowerCase() !== normalizedReferenceId,
+  );
+  const deletedCount = users.length - remainingUsers.length;
+
+  if (deletedCount > 0) {
+    writeJsonFileAtomic(USERS_FILE_PATH, remainingUsers);
+  }
+
+  return deletedCount;
 }
 
 export function getAuthSecret(): string | null {

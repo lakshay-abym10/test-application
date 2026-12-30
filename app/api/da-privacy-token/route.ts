@@ -6,6 +6,7 @@ import {
   findUserById,
   getUserIdFromSessionToken,
 } from "@/lib/auth";
+import { isConsentProcessingAllowed } from "@/lib/consent-store";
 
 // --- Digital Anumati Privacy Center config ---
 const APPLICATION_ID = "058404e3-63d8-435e-b220-bdd6a08b0b14";
@@ -44,7 +45,10 @@ async function getReferenceId(): Promise<string | null> {
     return null;
   }
 
-  return findUserById(userId)?.referenceId ?? null;
+  const referenceId = findUserById(userId)?.referenceId ?? null;
+  return referenceId && isConsentProcessingAllowed(referenceId)
+    ? referenceId
+    : null;
 }
 
 export async function GET() {

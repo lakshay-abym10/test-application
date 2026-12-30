@@ -33,6 +33,8 @@ The public lead form submits `name`, `username`, `email`, and `transactionID` to
 
 The JSON file is suitable for local/demo persistence only. It contains password fields and must not be exposed publicly; use a database and secure password hashing for production. Ensure the app's runtime has write access to `data/users.json`.
 
+`POST /api/webhook` handles Digital Anumati events. It stores consent state in `data/consents.json`, blocks privacy-token issuance for withdrawn or expired consent, and removes matching user and consent records for `data.deleted`. Required postbacks are sent to `/api/v1/server/consent/action` with `SERVER_API_KEY`; email actions are logged because no email provider is configured. For safety, production requires `DA_WEBHOOK_SECRET` in the `x-da-webhook-secret` header; local development may omit it. The route acknowledges valid events before processing with Next.js `after()`, which is best-effort and does not retry failed work. Use a durable queue if event processing or postbacks must be guaranteed.
+
 These credentials and development signing keys are for local demos only. Before deployment, replace the demo users and set unique `AUTH_SECRET` and `SIGNING_KEY` values in the production environment. Use HTTPS in production; the cookie is marked secure automatically.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
