@@ -18,22 +18,22 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Login-protected lead generation guide
 
-The lead generation guide is available at `/content`. Login users are stored in `data/users.json`. The first entry is the demo account:
+The lead generation guide is available at `/content`. The runtime starts with user records from `data/users.json`. The first entry is the demo account:
 
 ```text
 Email: demo@example.com
 Password: demo123
 ```
 
-Each user object contains `userId`, `email`, `password`, and `referenceId`; `password` and `referenceId` may be `null`. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
+Each user object contains `userId`, `email`, `password`, and `referenceId`; `password` and `referenceId` may be `null`. Runtime user and consent records are held in in-memory arrays capped at 20 entries each. New distinct entries evict the oldest record at capacity. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
 
-Users can create an account at `/signup`; new passwords are stored as scrypt hashes and new accounts start with `referenceId: null`. An existing lead record with the same email and a null password can be claimed during signup. The `/api/login` and `/api/signup` endpoints use `data/users.json` and set a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in that file before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
+Users can create an account at `/signup`; new passwords are stored as scrypt hashes and new accounts start with `referenceId: null`. An existing lead record with the same email and a null password can be claimed during signup. The `/api/login` and `/api/signup` endpoints use the in-memory user array and set a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in that array before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
 
 The public lead form submits `name`, `username`, `email`, and `transactionID` to `/api/lead-generation`. The endpoint verifies the transaction with Digital Anumati at `DA_API_BASE_URL` plus `/api/v1/server/transaction/verify`, using the server-only `SERVER_API_KEY`. It sends the transaction ID, email reference, `referenceIdFlag: "email"`, and reference info. After a successful verification, it creates or updates the matching user in `data/users.json`, using the verification email as `referenceId`; new users have `password: null` and cannot log in until password setup is added. For a signed-in user, the email is taken from that user's JSON entry.
 
-The JSON file is suitable for local/demo persistence only. It contains password fields and must not be exposed publicly; use a database and secure password hashing for production. Ensure the app's runtime has write access to `data/users.json`.
+The JSON files are seed data only; runtime changes are not written back. In-memory state resets when the process restarts and is not shared across Vercel function instances, so this setup is for local/demo use and does not provide reliable Vercel persistence. Use a database for production. The user seed file contains demo credentials and must not be exposed publicly.
 
-`POST /api/webhook` handles Digital Anumati events. It stores consent state in `data/consents.json`, blocks privacy-token issuance for withdrawn or expired consent, and removes matching user and consent records for `data.deleted`. Required postbacks are sent to `/api/v1/server/consent/action` with `SERVER_API_KEY`; email actions are logged because no email provider is configured. For safety, production requires `DA_WEBHOOK_SECRET` in the `x-da-webhook-secret` header; local development may omit it. The route acknowledges valid events before processing with Next.js `after()`, which is best-effort and does not retry failed work. Use a durable queue if event processing or postbacks must be guaranteed.
+`POST /api/webhook` handles Digital Anumati events. It stores consent state in the in-memory consent array, blocks privacy-token issuance for withdrawn or expired consent, and removes matching user and consent records for `data.deleted`. Required postbacks are sent to `/api/v1/server/consent/action` with `SERVER_API_KEY`; email actions are logged because no email provider is configured. For safety, production requires `DA_WEBHOOK_SECRET` in the `x-da-webhook-secret` header; local development may omit it. The route acknowledges valid events before processing with Next.js `after()`, which is best-effort and does not retry failed work. Use a durable queue if event processing or postbacks must be guaranteed.
 
 These credentials and development signing keys are for local demos only. Before deployment, replace the demo users and set unique `AUTH_SECRET` and `SIGNING_KEY` values in the production environment. Use HTTPS in production; the cookie is marked secure automatically.
 

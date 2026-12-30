@@ -6,46 +6,26 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { writeJsonFileAtomic } from "@/lib/json-store";
+import {
+  getInMemoryStore,
+  MAX_MEMORY_RECORDS,
+  type UserRecord,
+} from "@/lib/memory-store";
 
 export const AUTH_COOKIE_NAME = "lead_gen_auth";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
-export type LeadUser = {
-  userId: string;
-  email: string;
-  password: string | null;
-  referenceId: string | null;
-};
+export type LeadUser = UserRecord;
 
-const USERS_FILE_PATH = join(process.cwd(), "data", "users.json");
 const SCRYPT_HASH_PATTERN = /^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/i;
 
 export function getUsers(): readonly LeadUser[] {
-  const users: unknown = JSON.parse(readFileSync(USERS_FILE_PATH, "utf8"));
-  if (
-    !Array.isArray(users) ||
-    !users.every(
-      (user): user is LeadUser =>
-        typeof user === "object" &&
-        user !== null &&
-        typeof user.userId === "string" &&
-        typeof user.email === "string" &&
-        (typeof user.password === "string" || user.password === null) &&
-        (typeof user.referenceId === "string" || user.referenceId === null),
-    )
-  ) {
-    throw new Error("The user data file has an invalid format.");
-  }
-
-  return users;
+  return getInMemoryStore().users.slice();
 }
 
 export function upsertLeadUser(email: string, referenceId: string): LeadUser {
   const normalizedEmail = email.trim().toLowerCase();
-  const users = [...getUsers()];
+  const users = getInMemoryStore().users;
   const existingIndex = users.findIndex(
     (user) => user.email.toLowerCase() === normalizedEmail,
   );
@@ -62,10 +42,11 @@ export function upsertLeadUser(email: string, referenceId: string): LeadUser {
   if (existingIndex >= 0) {
     users[existingIndex] = user;
   } else {
+    if (users.length >= MAX_MEMORY_RECORDS) {
+      users.shift();
+    }
     users.push(user);
   }
-
-  writeJsonFileAtomic(USERS_FILE_PATH, users);
 
   return user;
 }
@@ -75,7 +56,7 @@ export function createUserAccount(
   password: string,
 ): LeadUser | null {
   const normalizedEmail = email.trim().toLowerCase();
-  const users = [...getUsers()];
+  const users = getInMemoryStore().users;
   const existingIndex = users.findIndex(
     (user) => user.email.toLowerCase() === normalizedEmail,
   );
@@ -97,24 +78,24 @@ export function createUserAccount(
   if (existingIndex >= 0) {
     users[existingIndex] = user;
   } else {
+    if (users.length >= MAX_MEMORY_RECORDS) {
+      users.shift();
+    }
     users.push(user);
   }
-  writeJsonFileAtomic(USERS_FILE_PATH, users);
 
   return user;
 }
 
 export function deleteLeadUsersByReferenceId(referenceId: string): number {
   const normalizedReferenceId = referenceId.trim().toLowerCase();
-  const users = [...getUsers()];
-  const remainingUsers = users.filter(
-    (user) =>
-      user.referenceId?.toLowerCase() !== normalizedReferenceId,
-  );
-  const deletedCount = users.length - remainingUsers.length;
-
-  if (deletedCount > 0) {
-    writeJsonFileAtomic(USERS_FILE_PATH, remainingUsers);
+  const users = getInMemoryStore().users;
+  let deletedCount = 0;
+  for (let index = users.length - 1; index >= 0; index -= 1) {
+    if (users[index].referenceId?.toLowerCase() === normalizedReferenceId) {
+      users.splice(index, 1);
+      deletedCount += 1;
+    }
   }
 
   return deletedCount;
@@ -172,10 +153,11 @@ export function verifyCredentials(
   }
 
   for (const user of users) {
-    const emailMatches = safeCompare(normalizedEmail, user.email);
-    const passwordMatches =
-      user.password !== null && verifyPassword(password, user.password);
-    if (emailMatches && passwordMatches) {
+    if (
+      safeCompare(normalizedEmail, user.email) &&
+      user.password !== null &&
+      verifyPassword(password, user.password)
+    ) {
       match = user;
     }
   }
