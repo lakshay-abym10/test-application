@@ -22,6 +22,7 @@ export type ConsentRecord = {
 type InMemoryStore = {
   users: UserRecord[];
   consents: ConsentRecord[];
+  protectedSeedUserId: string | null;
 };
 
 declare global {
@@ -66,6 +67,20 @@ function isConsentRecord(value: unknown): value is ConsentRecord {
   );
 }
 
+function isUserRecordArray(value: unknown): value is UserRecord[] {
+  return Array.isArray(value) && value.every(isUserRecord);
+}
+
+function loadUserSeed(seed: unknown): UserRecord[] {
+  if (!isUserRecordArray(seed)) {
+    throw new Error("The user seed file has an invalid format.");
+  }
+
+  return seed.length <= MAX_MEMORY_RECORDS
+    ? [...seed]
+    : [seed[0], ...seed.slice(-(MAX_MEMORY_RECORDS - 1))];
+}
+
 function loadSeed<T>(
   seed: unknown,
   isRecord: (value: unknown) => value is T,
@@ -80,11 +95,28 @@ function loadSeed<T>(
 
 export function getInMemoryStore(): InMemoryStore {
   if (!globalThis.__goodleadsMemoryStore) {
+    const users = loadUserSeed(initialUsers);
     globalThis.__goodleadsMemoryStore = {
-      users: loadSeed(initialUsers, isUserRecord, "user"),
+      users,
       consents: loadSeed(initialConsents, isConsentRecord, "consent"),
+      protectedSeedUserId: users[0]?.userId ?? null,
     };
   }
 
   return globalThis.__goodleadsMemoryStore;
+}
+
+export function appendUserRecord(user: UserRecord): void {
+  const store = getInMemoryStore();
+  if (store.users.length >= MAX_MEMORY_RECORDS) {
+    const oldestEvictableIndex = store.users.findIndex(
+      (record) => record.userId !== store.protectedSeedUserId,
+    );
+    if (oldestEvictableIndex < 0) {
+      throw new Error("No evictable user record is available.");
+    }
+    store.users.splice(oldestEvictableIndex, 1);
+  }
+
+  store.users.push(user);
 }

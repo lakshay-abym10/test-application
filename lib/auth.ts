@@ -7,8 +7,8 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import {
+  appendUserRecord,
   getInMemoryStore,
-  MAX_MEMORY_RECORDS,
   type UserRecord,
 } from "@/lib/memory-store";
 
@@ -42,10 +42,7 @@ export function upsertLeadUser(email: string, referenceId: string): LeadUser {
   if (existingIndex >= 0) {
     users[existingIndex] = user;
   } else {
-    if (users.length >= MAX_MEMORY_RECORDS) {
-      users.shift();
-    }
-    users.push(user);
+    appendUserRecord(user);
   }
 
   return user;
@@ -78,10 +75,7 @@ export function createUserAccount(
   if (existingIndex >= 0) {
     users[existingIndex] = user;
   } else {
-    if (users.length >= MAX_MEMORY_RECORDS) {
-      users.shift();
-    }
-    users.push(user);
+    appendUserRecord(user);
   }
 
   return user;

@@ -25,7 +25,7 @@ Email: demo@example.com
 Password: demo123
 ```
 
-Each user object contains `userId`, `email`, `password`, and `referenceId`; `password` and `referenceId` may be `null`. Runtime user and consent records are held in in-memory arrays capped at 20 entries each. New distinct entries evict the oldest record at capacity. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
+Each user object contains `userId`, `email`, `password`, and `referenceId`; `password` and `referenceId` may be `null`. Runtime user and consent records are held in in-memory arrays capped at 20 entries each. New users evict the oldest non-seed user at capacity; the first user loaded from `users.json` is protected. New consent records evict the oldest consent at capacity. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
 
 Users can create an account at `/signup`; new passwords are stored as scrypt hashes and new accounts start with `referenceId: null`. An existing lead record with the same email and a null password can be claimed during signup. The `/api/login` and `/api/signup` endpoints use the in-memory user array and set a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in that array before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
 
