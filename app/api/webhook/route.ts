@@ -459,16 +459,16 @@ export async function POST(request: Request) {
   }
 
   const event = parseEvent(payload);
-  if (!event || (["consent.created", "consent.granted"].includes(eventType) && !event.transactionId)) {
-    console.error("[DA] Webhook rejected: event data is invalid.", {
-      requestId,
-      eventType,
-    });
-    return NextResponse.json(
-      { error: "Webhook event data is invalid." },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
+  // if (!event || (["consent.created", "consent.granted"].includes(eventType) && !event.transactionId)) {
+  //   console.error("[DA] Webhook rejected: event data is invalid.", {
+  //     requestId,
+  //     eventType,
+  //   });
+  //   return NextResponse.json(
+  //     { error: "Webhook event data is invalid." },
+  //     { status: 400, headers: { "Cache-Control": "no-store" } },
+  //   );
+  // }
 
   const dispatchId = request.headers.get("x-da-dispatch-id")?.trim() || null;
   if (
@@ -501,7 +501,7 @@ export async function POST(request: Request) {
     dispatchIdPresent: Boolean(dispatchId),
   });
   after(async () => {
-    await processEvent(event, dispatchId, eventType, requestId);
+    await processEvent(event!, dispatchId, eventType, requestId);
   });
 
   console.info("[DA] Webhook acknowledged.", { requestId, eventType });
