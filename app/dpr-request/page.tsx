@@ -32,8 +32,8 @@ async function ProtectedContent() {
 
   return (
     <div
-          id="privacy-center-root"
-          data-token-url="/api/da-privacy-token"
-        ></div>
+      id="privacy-center-root"
+      data-token-url="/api/da-privacy-token"
+    ></div>
   );
 }
