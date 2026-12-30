@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import {
   deleteLeadUsersByReferenceId,
@@ -61,6 +61,10 @@ function safeCompare(left: string, right: string): boolean {
   return timingSafeEqual(leftHash, rightHash);
 }
 
+function eventTypeForLog(eventType: string | null): string {
+  return eventType?.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 64) || "unknown";
+}
+
 function isKnownEvent(eventType: string): eventType is KnownEventType {
   return [
     "consent.created",
@@ -121,9 +125,20 @@ async function sendPostback(
   event: WebhookEvent,
   eventType: KnownEventType,
   outcome: PostbackOutcome,
+  requestId: string,
 ): Promise<void> {
+  console.info("[DA] Postback request started.", {
+    requestId,
+    eventType,
+    status: outcome.status,
+  });
+
   const apiKey = process.env.SERVER_API_KEY?.trim();
   if (!apiKey) {
+    console.error("[DA] Postback request cannot be sent: API key is missing.", {
+      requestId,
+      eventType,
+    });
     throw new Error("Postback API key is not configured.");
   }
 
@@ -157,29 +172,32 @@ async function sendPostback(
   });
 
   if (response.status === 409) {
-    console.info("[DA] Postback was already confirmed.");
+    console.info("[DA] Postback was already confirmed.", {
+      requestId,
+      eventType,
+      statusCode: response.status,
+    });
     return;
   }
 
   if (!response.ok) {
-    let message = `Postback service returned HTTP ${response.status}.`;
-    try {
-      const errorBody: unknown = await response.json();
-      if (isRecord(errorBody) && typeof errorBody.message === "string") {
-        message = `${message} ${errorBody.message}`;
-      }
-    } catch {
-      // Keep the HTTP status as the error when the service body is not JSON.
-    }
-    console.error(`[DA] ${message}`, await response.text());
-    throw new Error(message);
+    console.error("[DA] Postback service rejected the request.", {
+      requestId,
+      eventType,
+      statusCode: response.status,
+    });
+    throw new Error(`Postback service returned HTTP ${response.status}.`);
   }
 
   let result: unknown;
   try {
     result = await response.json();
-    console.info("[DA] Postback service response:");
   } catch {
+    console.error("[DA] Postback service returned invalid JSON.", {
+      requestId,
+      eventType,
+      statusCode: response.status,
+    });
     throw new Error("Postback service returned an invalid JSON response.");
   }
 
@@ -197,16 +215,27 @@ async function sendPostback(
     !isStringArray(result.data.tags) ||
     typeof result.data.loggedAt !== "string"
   ) {
+    console.error("[DA] Postback service returned an invalid success response.", {
+      requestId,
+      eventType,
+      statusCode: response.status,
+    });
     throw new Error("Postback service returned an invalid success response.");
   }
-  console.info("[DA] Postback service success response");
+  console.info("[DA] Postback request succeeded.", {
+    requestId,
+    eventType,
+    statusCode: response.status,
+  });
 }
 
 async function processEvent(
   event: WebhookEvent,
   dispatchId: string | null,
   eventType: KnownEventType,
+  requestId: string,
 ): Promise<void> {
+  console.info("[DA] Event processing started.", { requestId, eventType });
   let outcome: PostbackOutcome | null = null;
   try {
     switch (eventType) {
@@ -215,7 +244,7 @@ async function processEvent(
           throw new Error("Consent creation event has no transaction ID.");
         }
         saveConsentReference(event.referenceId, event.transactionId);
-        console.info("[DA] Consent reference saved.");
+        console.info("[DA] Consent reference saved.", { requestId, eventType });
         break;
       case "consent.withdrawn":
         stopProcessing(event.referenceId, "withdrawn");
@@ -238,6 +267,7 @@ async function processEvent(
         stopProcessing(event.referenceId, "expired");
         console.info(
           "[DA] Renewal email action logged; email delivery is not configured.",
+          { requestId, eventType },
         );
         outcome = {
           status: "processed",
@@ -262,6 +292,7 @@ async function processEvent(
       case "consent.expiry.reminder":
         console.info(
           "[DA] Renewal reminder logged; email delivery is not configured.",
+          { requestId, eventType },
         );
         break;
       case "consent.granted":
@@ -269,7 +300,10 @@ async function processEvent(
           throw new Error("Consent grant event has no transaction ID.");
         }
         resumeProcessing(event.referenceId, event.transactionId);
-        console.info("[DA] Processing resumed after consent grant.");
+        console.info("[DA] Processing resumed after consent grant.", {
+          requestId,
+          eventType,
+        });
         break;
       case "data.deleted": {
         const deletedUsers = deleteLeadUsersByReferenceId(event.referenceId);
@@ -300,38 +334,83 @@ async function processEvent(
           remark: `Deleted local data types: ${dataTypes.join(", ") || "none"}.`,
         };
         console.info(
-          `[DA] Deleted ${deletedUsers} user record(s) and ${
-            deletedConsent ? "consent state" : "no consent state"
-          }.`,
+          "[DA] Local user data deletion completed.",
+          { requestId, eventType, deletedUserCount: deletedUsers, deletedConsent },
         );
         break;
       }
     }
   } catch (error) {
-    console.error(`[DA] ${eventType} processing failed.`, error);
+    console.error("[DA] Event processing failed.", {
+      requestId,
+      eventType,
+      error,
+    });
     outcome = failedOutcome();
   }
 
-  if (!outcome || !dispatchId) {
+  if (!outcome) {
+    console.info("[DA] Event processing completed; no postback is required.", {
+      requestId,
+      eventType,
+    });
+    return;
+  }
+  if (!dispatchId) {
+    console.error("[DA] Postback cannot be sent: dispatch ID is missing.", {
+      requestId,
+      eventType,
+    });
     return;
   }
 
   try {
-    await sendPostback(dispatchId, event, eventType, outcome);
+    await sendPostback(dispatchId, event, eventType, outcome, requestId);
   } catch (error) {
-    console.error(`[DA] ${eventType} postback failed.`, error);
+    console.error("[DA] Postback request failed.", {
+      requestId,
+      eventType,
+      error,
+    });
   }
+  console.info("[DA] Event processing completed.", {
+    requestId,
+    eventType,
+    outcome: outcome.status,
+  });
 }
 
 export async function POST(request: Request) {
+  const requestId = randomUUID();
+  const eventHeader = request.headers.get("x-da-event");
+  const loggedEventType = eventTypeForLog(eventHeader);
+  console.info("[DA] Webhook request received.", {
+    requestId,
+    eventType: loggedEventType,
+    dispatchIdPresent: Boolean(request.headers.get("x-da-dispatch-id")),
+  });
+
   const webhookSecret = process.env.DA_WEBHOOK_SECRET?.trim();
   if (process.env.NODE_ENV === "production" && !webhookSecret) {
+    console.error("[DA] Webhook rejected: authentication is not configured.", {
+      requestId,
+    });
     return NextResponse.json(
       { error: "Webhook authentication is not configured." },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
-  if (webhookSecret && !safeCompare(request.headers.get("x-da-webhook-secret") ?? "",webhookSecret)) {
+  if (
+    webhookSecret &&
+    !safeCompare(
+      request.headers.get("x-da-webhook-secret") ?? "",
+      webhookSecret,
+    )
+  ) {
+    console.error("[DA] Webhook rejected: authentication failed.", {
+      requestId,
+      eventType: loggedEventType,
+    });
     return NextResponse.json(
       { error: "Invalid webhook authentication." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
@@ -340,6 +419,7 @@ export async function POST(request: Request) {
 
   const eventType = request.headers.get("x-da-event")?.trim();
   if (!eventType) {
+    console.error("[DA] Webhook rejected: event type is missing.", { requestId });
     return NextResponse.json(
       { error: "Missing x-da-event header." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -350,6 +430,10 @@ export async function POST(request: Request) {
   try {
     payload = await request.json();
   } catch {
+    console.error("[DA] Webhook rejected: request body is invalid JSON.", {
+      requestId,
+      eventType: loggedEventType,
+    });
     return NextResponse.json(
       { error: "Request body must be valid JSON." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -358,7 +442,14 @@ export async function POST(request: Request) {
 
   if (!isKnownEvent(eventType)) {
     after(() => {
-      console.info(`[DA] Ignoring unsupported event type: ${eventType}`);
+      console.info("[DA] Unsupported event acknowledged and ignored.", {
+        requestId,
+        eventType: loggedEventType,
+      });
+    });
+    console.info("[DA] Unsupported event acknowledged.", {
+      requestId,
+      eventType: loggedEventType,
     });
     return NextResponse.json(
       { received: true },
@@ -368,6 +459,10 @@ export async function POST(request: Request) {
 
   const event = parseEvent(payload);
   if (!event || (["consent.created", "consent.granted"].includes(eventType) && !event.transactionId)) {
+    console.error("[DA] Webhook rejected: event data is invalid.", {
+      requestId,
+      eventType,
+    });
     return NextResponse.json(
       { error: "Webhook event data is invalid." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -375,17 +470,40 @@ export async function POST(request: Request) {
   }
 
   const dispatchId = request.headers.get("x-da-dispatch-id")?.trim() || null;
+  if (
+    dispatchId &&
+    (dispatchId.length > 512 || /[\u0000-\u001f\u007f]/.test(dispatchId))
+  ) {
+    console.error("[DA] Webhook rejected: dispatch ID is invalid.", {
+      requestId,
+      eventType,
+    });
+    return NextResponse.json(
+      { error: "Invalid x-da-dispatch-id header." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (POSTBACK_EVENTS.has(eventType) && !dispatchId) {
+    console.error("[DA] Webhook rejected: dispatch ID is missing.", {
+      requestId,
+      eventType,
+    });
     return NextResponse.json(
       { error: "Missing x-da-dispatch-id header." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 
+  console.info("[DA] Webhook accepted for processing.", {
+    requestId,
+    eventType,
+    dispatchIdPresent: Boolean(dispatchId),
+  });
   after(async () => {
-    await processEvent(event, dispatchId, eventType);
+    await processEvent(event, dispatchId, eventType, requestId);
   });
 
+  console.info("[DA] Webhook acknowledged.", { requestId, eventType });
   return NextResponse.json(
     { received: true },
     { headers: { "Cache-Control": "no-store" } },
