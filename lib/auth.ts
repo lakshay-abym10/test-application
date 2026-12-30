@@ -15,7 +15,7 @@ export const LEAD_USERS: readonly LeadUser[] = [
     userId: "demo-user-1",
     email: "demo@example.com",
     password: "demo123",
-    referenceId: "demo-reference-1",
+    referenceId: "demo@example.com",
   },
 ];
 
