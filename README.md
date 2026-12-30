@@ -18,18 +18,20 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Login-protected lead generation guide
 
-The lead generation guide is available at `/content`. Login users are stored in the `LEAD_USERS` array in `lib/auth.ts`; no database or JSON environment variable is needed. The demo account is:
+The lead generation guide is available at `/content`. Login users are stored in `data/users.json`. The first entry is the demo account:
 
 ```text
 Email: demo@example.com
 Password: demo123
 ```
 
-Add or edit objects in `LEAD_USERS` to change the demo accounts. Each object contains `userId`, `email`, `password`, and `referenceId`. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
+Each user object contains `userId`, `email`, `password`, and `referenceId`; `password` and `referenceId` may be `null`. Development uses local demo signing keys automatically. Copy `.env.example` to `.env.local` and set `DA_API_BASE_URL` and the server-only `SERVER_API_KEY` to submit a lead; never expose the API key in client code.
 
-The `/api/login` endpoint validates credentials against the array and sets a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in the array before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
+The `/api/login` endpoint validates credentials against `data/users.json` and sets a signed, HTTP-only `lead_gen_auth` cookie. `proxy.ts` and the content page require a valid user in that file before serving `/content`. The privacy-token API uses the cookie's user ID to find that user's `referenceId`.
 
-The public lead form submits `name`, `username`, `email`, and `transactionID` to `/api/lead-generation`. The endpoint verifies the transaction with Digital Anumati at `DA_API_BASE_URL` plus `/api/v1/server/transaction/verify`, using the server-only `SERVER_API_KEY`. It sends the transaction ID, email reference, `referenceIdFlag: "email"`, and reference info, and returns `201` only when the service responds with `success`, `verified`, and `valid` all true. It does not save lead details. For a signed-in user, the email is taken from that user's `LEAD_USERS` entry.
+The public lead form submits `name`, `username`, `email`, and `transactionID` to `/api/lead-generation`. The endpoint verifies the transaction with Digital Anumati at `DA_API_BASE_URL` plus `/api/v1/server/transaction/verify`, using the server-only `SERVER_API_KEY`. It sends the transaction ID, email reference, `referenceIdFlag: "email"`, and reference info. After a successful verification, it creates or updates the matching user in `data/users.json`, using the verification email as `referenceId`; new users have `password: null` and cannot log in until password setup is added. For a signed-in user, the email is taken from that user's JSON entry.
+
+The JSON file is suitable for local/demo persistence only. It contains password fields and must not be exposed publicly; use a database and secure password hashing for production. Ensure the app's runtime has write access to `data/users.json`.
 
 These credentials and development signing keys are for local demos only. Before deployment, replace the demo users and set unique `AUTH_SECRET` and `SIGNING_KEY` values in the production environment. Use HTTPS in production; the cookie is marked secure automatically.
 

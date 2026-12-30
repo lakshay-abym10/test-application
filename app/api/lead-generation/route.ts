@@ -4,6 +4,7 @@ import {
   AUTH_COOKIE_NAME,
   findUserById,
   getUserIdFromSessionToken,
+  upsertLeadUser,
 } from "@/lib/auth";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -158,6 +159,16 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "The consent transaction is not valid or verified." },
       { status: 422, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  try {
+    upsertLeadUser(referenceEmail, referenceEmail);
+  } catch (error) {
+    console.error("Unable to save the verified lead user.", error);
+    return NextResponse.json(
+      { error: "The lead was verified but could not be saved." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     );
   }
 

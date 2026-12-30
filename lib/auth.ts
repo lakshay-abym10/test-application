@@ -1,4 +1,16 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
+import {
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 
 export const AUTH_COOKIE_NAME = "lead_gen_auth";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
@@ -6,21 +18,67 @@ export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 export type LeadUser = {
   userId: string;
   email: string;
-  password: string;
-  referenceId: string;
+  password: string | null;
+  referenceId: string | null;
 };
 
-export const LEAD_USERS: readonly LeadUser[] = [
-  {
-    userId: "demo-user-1",
-    email: "demo@example.com",
-    password: "demo123",
-    referenceId: "demo@example.com",
-  },
-];
+const USERS_FILE_PATH = join(process.cwd(), "data", "users.json");
 
 export function getUsers(): readonly LeadUser[] {
-  return LEAD_USERS;
+  const users: unknown = JSON.parse(readFileSync(USERS_FILE_PATH, "utf8"));
+  if (
+    !Array.isArray(users) ||
+    !users.every(
+      (user): user is LeadUser =>
+        typeof user === "object" &&
+        user !== null &&
+        typeof user.userId === "string" &&
+        typeof user.email === "string" &&
+        (typeof user.password === "string" || user.password === null) &&
+        (typeof user.referenceId === "string" || user.referenceId === null),
+    )
+  ) {
+    throw new Error("The user data file has an invalid format.");
+  }
+
+  return users;
+}
+
+export function upsertLeadUser(email: string, referenceId: string): LeadUser {
+  const normalizedEmail = email.trim().toLowerCase();
+  const users = [...getUsers()];
+  const existingIndex = users.findIndex(
+    (user) => user.email.toLowerCase() === normalizedEmail,
+  );
+  const user: LeadUser =
+    existingIndex >= 0
+      ? { ...users[existingIndex], referenceId }
+      : {
+          userId: `lead-${randomUUID()}`,
+          email: normalizedEmail,
+          password: null,
+          referenceId,
+        };
+
+  if (existingIndex >= 0) {
+    users[existingIndex] = user;
+  } else {
+    users.push(user);
+  }
+
+  const temporaryPath = `${USERS_FILE_PATH}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporaryPath, `${JSON.stringify(users, null, 2)}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    renameSync(temporaryPath, USERS_FILE_PATH);
+  } catch (error) {
+    rmSync(temporaryPath, { force: true });
+    throw error;
+  }
+
+  return user;
 }
 
 export function getAuthSecret(): string | null {
@@ -50,7 +108,8 @@ export function verifyCredentials(
 
   for (const user of users) {
     const emailMatches = safeCompare(normalizedEmail, user.email);
-    const passwordMatches = safeCompare(password, user.password);
+    const passwordMatches =
+      user.password !== null && safeCompare(password, user.password);
     if (emailMatches && passwordMatches) {
       match = user;
     }
