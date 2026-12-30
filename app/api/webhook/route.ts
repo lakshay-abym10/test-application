@@ -323,13 +323,7 @@ export async function POST(request: Request) {
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
-  if (
-    webhookSecret &&
-    !safeCompare(
-      request.headers.get("x-da-webhook-secret") ?? "",
-      webhookSecret,
-    )
-  ) {
+  if (webhookSecret && !safeCompare(request.headers.get("x-da-webhook-secret") ?? "",webhookSecret)) {
     return NextResponse.json(
       { error: "Invalid webhook authentication." },
       { status: 401, headers: { "Cache-Control": "no-store" } },
@@ -365,11 +359,7 @@ export async function POST(request: Request) {
   }
 
   const event = parseEvent(payload);
-  if (
-    !event ||
-    (["consent.created", "consent.granted"].includes(eventType) &&
-      !event.transactionId)
-  ) {
+  if (!event || (["consent.created", "consent.granted"].includes(eventType) && !event.transactionId)) {
     return NextResponse.json(
       { error: "Webhook event data is invalid." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
