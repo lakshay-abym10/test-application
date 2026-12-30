@@ -46,9 +46,7 @@ async function getReferenceId(): Promise<string | null> {
   }
 
   const referenceId = findUserById(userId)?.referenceId ?? null;
-  return referenceId && isConsentProcessingAllowed(referenceId)
-    ? referenceId
-    : null;
+  return referenceId ? referenceId: null;
 }
 
 export async function GET() {
