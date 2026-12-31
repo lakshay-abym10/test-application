@@ -91,7 +91,8 @@ export async function POST(request: Request) {
 
   let endpoint: URL;
   try {
-    endpoint = new URL(VERIFY_TRANSACTION_PATH, BASE_URL);
+    const baseUrl = process.env.DA_API_BASE_URL?.trim() || BASE_URL;
+    endpoint = new URL(VERIFY_TRANSACTION_PATH, baseUrl);
     if (endpoint.protocol !== "https:") {
       throw new Error("The transaction verification URL must use HTTPS.");
     }
@@ -124,6 +125,10 @@ export async function POST(request: Request) {
   }
 
   if (!verificationResponse.ok) {
+    console.error("Digital Anumati rejected the transaction verification request.", {
+      statusCode: verificationResponse.status,
+      statusText: verificationResponse.statusText,
+    });
     return NextResponse.json(
       { error: "The transaction verification service rejected this request." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
@@ -134,6 +139,9 @@ export async function POST(request: Request) {
   try {
     verification = await verificationResponse.json();
   } catch {
+    console.error("Digital Anumati returned invalid JSON for transaction verification.", {
+      statusCode: verificationResponse.status,
+    });
     return NextResponse.json(
       { error: "The transaction verification service returned an invalid response." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
@@ -141,6 +149,9 @@ export async function POST(request: Request) {
   }
 
   if (!isRecord(verification) || verification.success !== true) {
+    console.error("Digital Anumati returned an invalid transaction verification response.", {
+      statusCode: verificationResponse.status,
+    });
     return NextResponse.json(
       { error: "The transaction verification service returned an invalid response." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
@@ -148,6 +159,9 @@ export async function POST(request: Request) {
   }
 
   if (!isRecord(verification.data)) {
+    console.error("Digital Anumati returned an invalid transaction verification response.", {
+      statusCode: verificationResponse.status,
+    });
     return NextResponse.json(
       { error: "The transaction verification service returned an invalid response." },
       { status: 502, headers: { "Cache-Control": "no-store" } },
